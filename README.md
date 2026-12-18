@@ -1,0 +1,117 @@
+# ID8NXT Service Usage Dashboard
+
+A local service monitoring dashboard for exploring request volume, error rate, p95 latency, and cost records. The Express API reads a local JSON dataset and returns cleaned records and summary metrics. The React frontend fetches that API through the Vite development proxy.
+
+## Features
+
+- Dashboard cards for total requests, error rate, and average p95 latency.
+- Filter usage records by service; summary metrics update with the selected service.
+- Usage table showing date, service, region, requests, errors, p95 latency, and cost.
+- Loading, empty, and error states.
+- Missing p95 values display as `—` and are excluded from average latency.
+- Invalid negative costs retain their original values, are flagged in the table, and are excluded from valid cost totals.
+- Responsive layout for desktop and mobile.
+
+## Technology stack
+
+- Backend: Node.js and Express
+- Frontend: React and Vite
+- API client: Axios
+- Data source: local JSON file
+- Development process runner: concurrently
+- Tests: Node.js built-in test runner
+
+## Project structure
+
+```text
+.
+├── backend/
+│   ├── data/
+│   │   └── service-usage.json
+│   ├── src/
+│   │   ├── routes/usage.js
+│   │   ├── services/usageService.js
+│   │   ├── services/usageService.test.js
+│   │   └── app.js
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── services/usageApi.js
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── package.json
+├── service-usage.json
+└── README.md
+```
+
+The root `service-usage.json` is the supplied source dataset. The backend reads its app-local copy at `backend/data/service-usage.json`.
+
+## Installation
+
+Install the root process runner and the dependencies for both applications:
+
+```bash
+npm install
+npm install --prefix backend
+npm install --prefix frontend
+```
+
+Node.js and npm must be installed. The backend listens on port `3000`; Vite serves the frontend on port `5173` and proxies `/api` requests to the backend.
+
+## Run the complete application
+
+From the project root, start the backend and frontend together:
+
+```bash
+npm run dev
+```
+
+Open the Vite URL printed in the terminal, usually <http://localhost:5173>. Stop both development servers with `Ctrl+C`.
+
+## API endpoints
+
+### `GET /api/usage`
+
+Returns cleaned usage records and summary metrics.
+
+Optional query parameters:
+
+- `service` — case-insensitive service name, for example `search`.
+- `startDate` — inclusive start date in `YYYY-MM-DD` format.
+- `endDate` — inclusive end date in `YYYY-MM-DD` format.
+
+Example:
+
+```text
+GET http://localhost:3000/api/usage?service=search&startDate=2026-10-01&endDate=2026-10-15
+```
+
+The response contains `filters`, a `summary` object, and a `records` array. Summary fields include record count, total requests, total errors, error rate, average p95 latency, valid cost total, and invalid cost record count. Invalid date formats and reversed date ranges return HTTP 400.
+
+## Data-cleaning decisions
+
+- Remove records that are exact duplicates, comparing field values independently of JSON property order.
+- Trim and lowercase service names before grouping and filtering.
+- Retain records with different values, even when service, date, and region match.
+- Exclude null p95 values from the arithmetic average; return `null` when no valid latency values remain.
+- Preserve negative `cost_usd` source values, mark those records with `cost_valid: false`, and exclude them from `validCostUsd`.
+- Sum requests and errors across the selected records. Error rate is `totalErrors / totalRequests` (a fraction; the frontend displays it as a percentage).
+
+## Tests and production build
+
+Run the backend data-cleaning and summary tests:
+
+```bash
+npm test
+```
+
+Build the frontend for production:
+
+```bash
+npm run build
+```
