@@ -1,6 +1,6 @@
 # ID8NXT Service Usage Dashboard
 
-A local service monitoring dashboard for exploring request volume, error rate, p95 latency, and cost records. The Express API reads a local JSON dataset and returns cleaned records and summary metrics. The React frontend fetches that API through the Vite development proxy.
+A service monitoring dashboard for exploring request volume, error rate, p95 latency, and cost records. The Express API reads a local JSON dataset and returns cleaned records and summary metrics. The React frontend fetches that API through the Vite development proxy during local development and a configured API URL in production.
 
 ## Features
 
@@ -25,6 +25,7 @@ A local service monitoring dashboard for exploring request volume, error rate, p
 
 ```text
 .
+├── .gitignore
 ├── backend/
 │   ├── data/
 │   │   └── service-usage.json
@@ -33,7 +34,8 @@ A local service monitoring dashboard for exploring request volume, error rate, p
 │   │   ├── services/usageService.js
 │   │   ├── services/usageService.test.js
 │   │   └── app.js
-│   └── package.json
+│   ├── package.json
+│   └── package-lock.json
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
@@ -43,8 +45,12 @@ A local service monitoring dashboard for exploring request volume, error rate, p
 │   │   └── styles.css
 │   ├── index.html
 │   ├── package.json
+│   ├── package-lock.json
+│   ├── vercel.json
 │   └── vite.config.js
 ├── package.json
+├── package-lock.json
+├── render.yaml
 ├── service-usage.json
 └── README.md
 ```
@@ -115,3 +121,38 @@ Build the frontend for production:
 ```bash
 npm run build
 ```
+
+## Public deployment (Render and Vercel)
+
+The API and frontend deploy as separate services. The repository includes a Render Blueprint at `render.yaml` and Vercel build settings at `frontend/vercel.json`. No deployment has been performed by this project setup.
+
+### Deploy the backend to Render
+
+1. Create a Render Web Service from this repository, or use the Render Blueprint from `render.yaml`.
+2. Set the service root directory to `backend` if creating it manually.
+3. Use `npm ci` as the build command and `npm start` as the start command. The Blueprint configures these commands and uses `/api/usage` as the health check.
+4. Configure `FRONTEND_ORIGIN` with the exact deployed Vercel origin, such as `https://your-dashboard.vercel.app`. For a custom domain, use its origin instead. Multiple exact origins can be comma-separated.
+5. Render supplies `PORT`. `NODE_ENV=production` is configured by the Blueprint.
+
+The JSON dataset is stored at `backend/data/service-usage.json`, inside the Render service root, and is included in its deployment. The API resolves the data path relative to its source file.
+
+### Deploy the frontend to Vercel
+
+1. Import the same repository as a Vercel project and set the project Root Directory to `frontend`.
+2. Use the Vite framework preset, build command `npm run build`, and output directory `dist` (also configured in `frontend/vercel.json`).
+3. Add the environment variable `VITE_API_BASE_URL` for the Production environment. Set it to the Render service URL with `/api` appended, for example `https://your-api.onrender.com/api`.
+4. Deploy the frontend. If you change the variable, redeploy so Vite can include it in the production build.
+5. Set or update Render's `FRONTEND_ORIGIN` to the exact Vercel production origin. The origin must not include a path or trailing slash.
+
+The production Axios client requests `${VITE_API_BASE_URL}/usage`. If `VITE_API_BASE_URL` is unset, it uses `/api`, preserving the local Vite proxy to `http://localhost:3000`.
+
+### Deployment environment variables
+
+| Variable | Service | Value |
+| --- | --- | --- |
+| `NODE_ENV` | Render backend | `production` (set by `render.yaml`) |
+| `PORT` | Render backend | Supplied automatically by Render; do not hard-code it |
+| `FRONTEND_ORIGIN` | Render backend | Exact Vercel origin, e.g. `https://your-dashboard.vercel.app`; comma-separated exact origins are supported |
+| `VITE_API_BASE_URL` | Vercel frontend | Render API URL including `/api`, e.g. `https://your-api.onrender.com/api` |
+
+`VITE_API_BASE_URL` is public frontend configuration, not a secret. In production, the backend only sends CORS headers to origins explicitly listed in `FRONTEND_ORIGIN`; it has no permissive production default. In local development, loopback HTTP origins on `localhost` or `127.0.0.1` are permitted so Vite can use its default port or an alternate port if 5173 is occupied.
